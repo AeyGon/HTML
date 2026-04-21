@@ -1,0 +1,304 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Octopath Traveler II - 角色档案</title>
+    <style>
+        /* --- 基础样式重置 & 八方旅人2风格配色 --- */
+        :root {
+            --bg-primary: #0B101A;
+            --bg-card: #141C2C;
+            --border-color: #3A4255;
+            --accent-gold: #C9A24A;
+            --text-main: #E8DCC4;
+            --text-muted: #8A95A8;
+            --glow-gold: rgba(201, 162, 74, 0.4);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Microsoft YaHei', 'Noto Serif SC', serif;
+            background: transparent;
+            color: var(--text-main);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+        #bg-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover; /* 保证视频填满屏幕且不变形 */
+            z-index: -2; /* 放到最底层 */
+        }
+        #video-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            /* 把你原本的背景改成了带透明度的版本，让视频若隐若现，保证文字清晰 */
+            background: radial-gradient(circle at 50% 30%, rgba(26, 37, 61, 0.6) 0%, rgba(11, 16, 26, 0.85) 70%);
+            z-index: -1; /* 在视频上方，网页正文下方 */
+            pointer-events: none; /* 防止遮罩挡住鼠标点击事件 */
+        }
+
+        a { text-decoration: none; color: inherit; }
+
+        /* --- 导航栏 --- */
+        nav {
+            display: flex; justify-content: center; background-color: rgba(11, 16, 26, 0.95);
+            padding: 18px 0; position: sticky; top: 0; z-index: 100;
+            border-bottom: 1px solid var(--accent-gold); box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+        nav ul { list-style: none; display: flex; gap: 40px; }
+        nav a {
+            font-size: 1.05rem; font-weight: 600; color: var(--text-muted); transition: all 0.3s ease;
+            text-transform: uppercase; letter-spacing: 2px; padding: 8px 12px; position: relative;
+        }
+        nav a:hover, nav a.active { color: var(--accent-gold); }
+        nav a.active::after {
+            content: ''; position: absolute; bottom: 0; left: 20%; width: 60%; height: 2px;
+            background: var(--accent-gold); box-shadow: 0 0 8px var(--glow-gold);
+        }
+
+        /* --- 主内容区域 --- */
+        .container { max-width: 1450px; margin: 40px auto; padding: 0 20px; text-align: center; }
+        .section-title {
+            font-size: 2.8rem; margin-bottom: 35px; border-bottom: 2px solid var(--accent-gold);
+            display: inline-block; padding-bottom: 12px; color: var(--accent-gold);
+            text-shadow: 0 2px 6px rgba(0,0,0,0.6); letter-spacing: 4px; font-family: 'Georgia', serif;
+        }
+
+        /* --- 人物网格布局 (改为4列并排) --- */
+        .character-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* 【关键】把 8 改成 4，让每行只放4个卡片 */
+            gap: 30px; /* 加大卡片之间的缝隙，避免挤在一起 */
+            padding: 20px 0;
+        }
+
+        /* --- 人物卡片 --- */
+        .char-card {
+            /* 1. 将原本的不透明渐变改为半透明底色 (最后一位 0.4 是透明度) */
+            background: rgba(20, 28, 44, 0.4);
+            /* 2. 添加毛玻璃效果，让背景视频模糊透出，增加高级感 */
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px); /* 兼容 Safari */
+            border-radius: 4px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+            border: 1px solid var(--border-color);
+            display: flex; flex-direction: column;
+            position: relative;
+        }
+        .char-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.5), 0 0 15px var(--glow-gold);
+            border-color: var(--accent-gold);
+        }
+        .char-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px;
+            background: var(--accent-gold); opacity: 0; transition: opacity 0.3s ease;
+        }
+        .char-card:hover::before { opacity: 1; }
+
+        .char-img { width: 100%; aspect-ratio: 1/2; object-fit: cover; background-color: transparent; }
+        .char-info { padding: 12px 10px; text-align: center; flex-grow: 1; background: transparent;}
+        .char-name { font-size: 0.95rem; color: var(--text-main); margin-bottom: 6px; font-weight: bold; letter-spacing: 1px; }
+        .char-job { font-size: 0.8rem; color: var(--accent-gold); text-transform: uppercase; letter-spacing: 2px; }
+
+        /* --- 模态框 --- */
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(8, 12, 20, 0.92); backdrop-filter: blur(8px);
+            justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s ease;
+        }
+        .modal.show { display: flex; opacity: 1; }
+
+        .modal-content {
+            background: linear-gradient(135deg, #161E2D 0%, #0C111D 100%);
+            width: 85%; max-width: 1000px; border-radius: 6px; overflow: hidden; display: flex;
+            box-shadow: 0 0 40px rgba(201, 162, 74, 0.15); border: 1px solid var(--accent-gold);
+            position: relative; animation: slideUp 0.4s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(40px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-img { width: 40%; aspect-ratio: 3/4; object-fit: cover; }
+        .modal-details { padding: 40px; width: 60%; text-align: left; display: flex; flex-direction: column; justify-content: center; }
+        .modal-name { font-size: 2.2rem; margin-bottom: 8px; color: var(--text-main); text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .modal-job { font-size: 1.1rem; margin-bottom: 20px; color: var(--accent-gold); font-weight: bold; letter-spacing: 2px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; display: inline-block; }
+        .modal-quote{font-size: 1.15rem;font-style: italic; /* 斜体显得更有故事感 */color: #E5C570; /* 亮金色 */margin-bottom: 20px;padding-left: 15px; /* 给左侧留出空间放边框 */border-left: 3px solid var(--accent-gold); /* 左侧的金色竖线装饰 */letter-spacing: 1px;}
+        .modal-desc { line-height: 1.7; color: #B0A99F; margin-bottom: 30px; font-size: 0.95rem; }
+
+        .close-btn {
+            position: absolute; top: 15px; right: 20px; font-size: 32px; color: var(--text-muted);
+            cursor: pointer; transition: color 0.2s, transform 0.2s; z-index: 10;
+        }
+        .close-btn:hover { color: var(--accent-gold); transform: rotate(90deg); }
+
+        /* 属性条 */
+        .stat-bar { margin: 14px 0; }
+        .stat-label { font-size: 0.85rem; color: var(--text-muted); letter-spacing: 1px; display: flex; justify-content: space-between; }
+        .progress { height: 6px; background: #1F2838; border-radius: 3px; margin-top: 8px; overflow: hidden; border: 1px solid #2A3447; }
+        .fill { height: 100%; background: linear-gradient(90deg, #C9A24A, #E5C570); width: 0%; transition: width 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* --- 响应式调整 --- */
+        @media (max-width: 1100px) { .character-grid { grid-template-columns: repeat(4, 1fr); } }
+        @media (max-width: 768px) {
+            .character-grid { grid-template-columns: repeat(2, 1fr); }
+            .modal-content { flex-direction: column; width: 95%; height: 85vh; overflow-y: auto; }
+            .modal-img { width: 100%; height: 280px; aspect-ratio: auto; }
+            .modal-details { width: 100%; padding: 25px; }
+            nav ul { gap: 20px; }
+            nav a { font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+<video autoplay loop muted playsinline id="bg-video">
+    <source src="video/wallpaper.mp4" type="video/mp4">
+</video>
+<div id="video-overlay"></div>
+
+<!-- 导航栏 -->
+<nav>
+    <ul>
+        <li><a href="#" class="active">人物介绍</a></li>
+        <li><a href="#">故事剧情</a></li>
+        <li><a href="#">旅途伙伴</a></li>
+    </ul>
+</nav>
+
+<!-- 主内容 -->
+<div class="container">
+    <h1 class="section-title">Octopath Traveler II</h1>
+    <div class="character-grid" id="grid"></div>
+</div>
+
+<!-- 详情模态框 -->
+<div id="charModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn">&times;</span>
+        <img src="" alt="" id="modalImg" class="modal-img">
+        <div class="modal-details">
+            <h2 id="modalName" class="modal-name">角色名</h2>
+            <p id="modalJob" class="modal-job">职业</p>
+            <p id="modalQuote" class="modal-quote">“这里是角色的名言...”</p>
+            <p id="modalDesc" class="modal-desc">这里是角色的背景故事描述...</p>
+
+            <!-- 属性条 -->
+            <div class="stat-bar">
+                <div class="stat-label"><span>攻击力</span><span id="statAtkVal">0</span></div>
+                <div class="progress"><div class="fill" id="fillAtk"></div></div>
+            </div>
+            <div class="stat-bar">
+                <div class="stat-label"><span>防御力</span><span id="statDefVal">0</span></div>
+                <div class="progress"><div class="fill" id="fillDef"></div></div>
+            </div>
+            <div class="stat-bar">
+                <div class="stat-label"><span>敏捷度</span><span id="statAgiVal">0</span></div>
+                <div class="progress"><div class="fill" id="fillAgi"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 角色数据配置 (已按要求修改名称、职业及格式)
+    const placeholderImg = 'https://bailian-bmp-pre.oss-cn-hangzhou.aliyuncs.com/public/system_agent/PlaceHolder.png';
+    const characters = [
+        { id: 1, name: "光·库", job: "剑士", quote: "“我祈求的，是一个没有战乱的世界。”", img:'img/剑士1.jpg', desc: "光是统治着沙尘之国“库”国的二王子。尽管流淌着好战的“库”之血脉...", atk: 85, def: 75, agi: 70 },
+        { id: 2, name: "爱格妮娅·普利斯塔尼", job: "舞娘", quote: "“我要成为超越妈妈的巨星，让大家都露出笑容！”", img:'img/舞娘1.jpg', desc: "爱格妮娅是在乡下小镇酒馆里跳舞的元气少女。她的母亲曾是名满天下的大明星...", atk: 60, def: 50, agi: 90 },
+        { id: 3, name: "帕特提欧", job: "商人", quote: "“我要买下这世上所有的贫困，让大家都能过上好日子！”", img:'img/商人.jpg',desc: "帕特提欧在一个因银矿而兴起的开拓者小镇长大。他曾亲眼见证过小镇的繁华...", atk: 55, def: 65, agi: 80 },
+        { id: 4, name: "奥兹巴尔多", job: "学者", quote: "“哈维，我一定会杀了你。这复仇的业火，将把你燃烧殆尽。”", img: 'img/学者1.jpg', desc: "奥兹巴尔多曾是一位声名显赫的魔法学者。然而，他遭到了挚友哈维的无情背叛...", atk: 70, def: 45, agi: 75 },
+        { id: 5, name: "斯洛妮", job: "盗贼", quote: "“我又闻到了……这令人作呕的血腥味。我要扯下这该死的项圈。”", img:'img/盗贼.jpg', desc: "斯洛妮隶属于都市地下最冷酷的暗杀盗贼公会“黑蛇”。她从出生起就戴着象征奴役的项圈...", atk: 65, def: 55, agi: 95 },
+        { id: 6, name: "提米诺斯", job: "神官", quote: "“愿神圣的火焰指引你……但怀疑，才是我该做的事。”", img: 'img/神官.jpg', desc: "提米诺斯是圣火教会的异端审问官。与传统神职人员不同，他更相信逻辑与证据...", atk: 50, def: 85, agi: 60 },
+        { id: 7, name: "欧修缇", job: "猎人", quote: "“肚子饿了！找到传说中的魔物后，我们可以吃肉吗？”", img:'img/猎人.jpg', desc: "欧修缇是拥有毛茸茸耳朵和尾巴的兽人族少女。她从小被岛上的守护神抚养长大...", atk: 90, def: 60, agi: 75 },
+        { id: 8, name: "卡斯蒂", job: "药师", quote: "“这双手，一定是为了拯救生命而存在的。我必须找回我的过去。”", img:'img/药师1.jpg', desc: "卡斯蒂是在大海上漂流的一艘小舟中被救起的。醒来后，她丧失了所有的记忆...", atk: 60, def: 80, agi: 65 }
+
+    ];
+
+    const grid = document.getElementById('grid');
+    const modal = document.getElementById('charModal');
+    const closeBtn = document.querySelector('.close-btn');
+
+    // 动态生成人物卡片
+    characters.forEach(char => {
+        const card = document.createElement('div');
+        card.className = 'char-card';
+        card.innerHTML = `
+    <img src="${char.img}" alt="${char.name}" class="char-img">
+    <div class="char-info">
+      <div class="char-name">${char.name}</div>
+      <div class="char-job">${char.job}</div>
+    </div>
+  `;
+        grid.appendChild(card);
+
+        // 事件绑定 (使用 addEventListener)
+        card.addEventListener('click', () => openModal(char));
+    });
+
+    // 打开模态框
+    function openModal(char) {
+        document.getElementById('modalImg').src = char.img;
+        document.getElementById('modalName').innerText = char.name;
+        document.getElementById('modalJob').innerText = char.job;
+        document.getElementById('modalQuote').innerText = char.quote;
+        document.getElementById('modalDesc').innerText = char.desc;
+
+        // 填充数值文本
+        document.getElementById('statAtkVal').innerText = char.atk;
+        document.getElementById('statDefVal').innerText = char.def;
+        document.getElementById('statAgiVal').innerText = char.agi;
+
+        // 填充属性条宽度
+        document.getElementById('fillAtk').style.width = char.atk + '%';
+        document.getElementById('fillDef').style.width = char.def + '%';
+        document.getElementById('fillAgi').style.width = char.agi + '%';
+
+        modal.classList.add('show');
+        document.body.style.overflow = 'hidden'; // 防止背景滚动
+    }
+
+    // 关闭模态框
+    function closeModal() {
+        modal.classList.remove('show');
+        document.body.style.overflow = ''; // 恢复滚动
+
+        // 延迟重置宽度，保证动画反向播放或下次打开时正常
+        setTimeout(() => {
+            document.getElementById('fillAtk').style.width = '0%';
+            document.getElementById('fillDef').style.width = '0%';
+            document.getElementById('fillAgi').style.width = '0%';
+        }, 300);
+    }
+
+    // 绑定关闭按钮事件
+    closeBtn.addEventListener('click', closeModal);
+
+    // 点击模态框外部区域关闭
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+
+    // 键盘 ESC 键关闭
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('show')) {
+            closeModal();
+        }
+    });
+</script>
+</body>
+</html>
